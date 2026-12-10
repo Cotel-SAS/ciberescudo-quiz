@@ -50,7 +50,8 @@
     u.searchParams.set('s', code); if (demo) u.searchParams.set('demo', '1');
     return u.toString();
   };
-  const urlCorta = () => urlJugador().replace(/^https?:\/\//, '').replace(/[?&]demo=1/, '');
+  // En la web basta la dirección corta: sin código, el participante entra a la sesión activa.
+  const urlCorta = () => demo ? urlJugador().replace(/^https?:\/\//, '') : urlJugador().replace(/^https?:\/\//, '').replace(/\/?\?s=\d+$/, '');
   function avisar(t) {
     const el = h('div', { class: 'toast', role: 'status' }, t);
     document.body.append(el); setTimeout(() => el.remove(), 4000);
@@ -143,6 +144,7 @@
         return avisar('No se pudo crear la sesión. ¿Tu cuenta está autorizada en las reglas de Firestore?');
       }
       lsSet(KEY_SES, code);
+      try { await api.marcarSesionActual(code); } catch (e) { console.warn('No se pudo marcar la sesión activa', e); }
       conectar(); lobby();
     };
     const continuar = () => { code = previo; restaurar(previa); };
@@ -432,7 +434,7 @@
 
   async function borrar() {
     if (!confirm('Se borrarán de Firebase los alias y las respuestas de esta sesión. Descarga antes el CSV si lo necesitas. ¿Continuar?')) return;
-    try { await api.borrarSesion(code); lsDel(KEY_SES); avisar('Datos de la sesión borrados.'); }
+    try { await api.borrarSesion(code); try { await api.limpiarSesionActual(code); } catch (e) { /* no crítico */ } lsDel(KEY_SES); avisar('Datos de la sesión borrados.'); }
     catch (e) { console.error(e); avisar('No se pudieron borrar los datos.'); }
   }
 

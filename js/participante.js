@@ -6,7 +6,7 @@
   const P = new URLSearchParams(location.search);
   const demo = window.CiberBackend.esDemo;
   let code = (P.get('s') || '').replace(/\D/g, '').slice(0, 6);
-  let api, uid, alias = null, ses = null, off = null, reloj = null;
+  let api, uid, alias = null, ses = null, off = null, reloj = null, auto = false;
   const inicioLocal = {};               // qid -> Date.now() al ver la pregunta abierta
   const FIGURAS = ['▲', '◆', '●', '■', '★', '⬟'];
 
@@ -48,7 +48,14 @@
       console.error(e);
       return error('No pudimos conectarnos. Revisa tu conexión a internet y vuelve a intentarlo.');
     }
-    if (!code) return pedirCodigo();
+    if (!code) {
+      // QR fijo o enlace sin código: se entra a la sesión activa que haya creado el facilitador.
+      let act = null;
+      try { act = await api.leerSesionActual(); } catch (e) { act = null; }
+      const reciente = act && act.code && (!act.creada || Date.now() - act.creada < 12 * 3600 * 1000);
+      if (!reciente) return pedirCodigo();
+      code = act.code; auto = true;
+    }
     suscribir();
   }
 
@@ -85,7 +92,8 @@
     off = api.escucharSesion(code, async d => {
       if (primera) {
         primera = false; clearTimeout(espera);
-        if (!d) return pedirCodigo('No encontramos esa sesión. Revisa el código.');
+        if (!d) return pedirCodigo(auto ? 'En este momento no hay una sesión abierta. Escribe el código que ves en la pantalla del facilitador.' : 'No encontramos esa sesión. Revisa el código.');
+        if (auto && d.fase === 'final') { auto = false; return pedirCodigo('La última sesión ya terminó. Escribe el código que ves en la pantalla del facilitador.'); }
         ses = d;
         const yo = await api.miJugador(code, uid).catch(() => null);
         if (yo && yo.alias) { alias = yo.alias; render(); } else pedirAlias();

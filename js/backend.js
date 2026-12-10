@@ -94,6 +94,19 @@
         })));
       },
 
+      // Sesión activa: permite un QR fijo (por ejemplo, en la presentación) que lleva directo a la sesión del día.
+      async marcarSesionActual(code) { await fs.setDoc(fs.doc(db, 'publico', 'sesionActual'), { code, creada: fs.serverTimestamp() }); },
+      async limpiarSesionActual(code) {
+        const s = await fs.getDoc(fs.doc(db, 'publico', 'sesionActual'));
+        if (s.exists() && s.data().code === code) await fs.deleteDoc(fs.doc(db, 'publico', 'sesionActual'));
+      },
+      async leerSesionActual() {
+        const s = await fs.getDoc(fs.doc(db, 'publico', 'sesionActual'));
+        if (!s.exists()) return null;
+        const x = s.data({ serverTimestamps: 'estimate' });
+        return { code: x.code, creada: x.creada ? x.creada.toMillis() : null };
+      },
+
       // Banco de preguntas (con respuestas) guardado en Firestore; las reglas solo dejan leerlo al facilitador.
       async leerBanco() {
         const s = await fs.getDoc(fs.doc(db, 'privado', 'banco'));
@@ -231,6 +244,9 @@
       async borrarSesion(code) { delete S[code]; },
       async leerBanco() { return null; },
       async guardarBanco() { },
+      async marcarSesionActual() { },
+      async limpiarSesionActual() { },
+      async leerSesionActual() { return null; },
 
       // Solo modo demo: participantes simulados manejados por el presentador.
       simularJugador(code, uid, alias) { if (S[code]) { S[code].jug.set(uid, alias); notificarJug(code); } },
