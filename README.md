@@ -8,7 +8,7 @@ Juego de preguntas en vivo para las capacitaciones de seguridad de la informaci�
 ## Cómo funciona
 
 - Las páginas son estáticas (GitHub Pages). La sincronización en tiempo real usa Firebase (Cloud Firestore y Authentication).
-- Las respuestas correctas **no están en este repositorio**: el facilitador las carga desde un archivo local al empezar.
+- Las respuestas correctas **no están en este repositorio**: viven en Firestore y las reglas solo dejan leerlas a los facilitadores autorizados, que las reciben al ingresar con Google.
 - Las respuestas se registran con la hora del servidor y las reglas de Firestore solo aceptan una por pregunta mientras la votación está abierta.
 - Los participantes no crean cuenta ni dan datos personales: solo un alias.
 
