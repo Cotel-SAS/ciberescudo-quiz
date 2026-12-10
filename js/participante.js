@@ -54,7 +54,7 @@
 
   function pedirCodigo(msg) {
     if (off) { off(); off = null; }
-    const inp = h('input', { id: 'codigo', inputmode: 'numeric', autocomplete: 'off', maxlength: '6', placeholder: '123456', 'aria-label': 'Código de la sesión' });
+    const inp = h('input', { id: 'codigo', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', enterkeyhint: 'go', autocomplete: 'off', maxlength: '6', placeholder: '123456', 'aria-label': 'Código de la sesión' });
     const enviar = ev => {
       ev.preventDefault();
       const v = inp.value.replace(/\D/g, '');
@@ -108,7 +108,7 @@
   }
 
   function pedirAlias() {
-    const inp = h('input', { id: 'alias', maxlength: '24', autocomplete: 'off', placeholder: 'Ej.: Ana-Compras', 'aria-describedby': 'ayuda-alias' });
+    const inp = h('input', { id: 'alias', type: 'text', maxlength: '24', autocomplete: 'off', autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go', placeholder: 'Ej.: Ana-Compras', 'aria-describedby': 'ayuda-alias' });
     const msg = h('p', { class: 'aviso', role: 'alert', hidden: true });
     const btn = h('button', { class: 'btn', type: 'submit' }, 'Entrar al juego');
     const enviar = async ev => {
@@ -191,12 +191,17 @@
     }
 
     const fig = q.img ? h('figure', { class: 'mini' },
-      h('img', { src: 'img/' + q.img, alt: 'Imagen de la pregunta (mírala en grande en la pantalla del facilitador)', onclick: ev => ev.currentTarget.parentElement.classList.toggle('zoom') }),
+      h('img', { src: 'img/' + q.img, alt: 'Imagen de la pregunta (mírala en grande en la pantalla del facilitador)', onclick: ev => {
+        const f = ev.currentTarget.parentElement; const on = f.classList.toggle('zoom');
+        f.querySelector('figcaption').textContent = on ? 'Toca la imagen para cerrar' : 'Toca la imagen para ampliarla';
+      } }),
       h('figcaption', null, 'Toca la imagen para ampliarla')) : null;
 
     pantalla(cabecera(),
-      h('div', { class: 'pregunta-top' }, h('span', { class: 'chip' }, `Pregunta ${q.n} de ${q.total}`), seg),
-      barra,
+      // El tiempo queda fijo arriba aunque la persona desplace la pantalla en celulares pequeños.
+      h('div', { class: 'sticky-tiempo' },
+        h('div', { class: 'pregunta-top' }, h('span', { class: 'chip' }, `Pregunta ${q.n} de ${q.total}`), seg),
+        barra),
       h('h2', { class: 'texto-preg' }, q.texto),
       h('div', { class: 'opciones' }, botones),
       estado, fig);

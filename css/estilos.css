@@ -20,9 +20,10 @@
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; }
 body { min-height: 100vh; }
-button { font: inherit; }
+button { font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 img { max-width: 100%; }
 [hidden] { display: none !important; }
 .acento { color: var(--amarillo); }
@@ -212,4 +213,43 @@ ol.resto li span + span { color: var(--amarillo); margin-left: 8px; font-weight:
   .preg-cuerpo { flex-direction: column; }
   .preg-der, .preg-img { max-width: 100%; }
   body.host { height: auto; overflow: auto; }
+}
+
+/* =========================================================
+   CELULARES: márgenes seguros (notch), textos largos, horizontal y pantallas pequeñas
+   ========================================================= */
+.barra { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.jugador #app { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+.jugador h1, .jugador h2, .jugador p, .texto-preg, .opcion span, .veredicto, .nota { overflow-wrap: anywhere; }
+.sticky-tiempo { position: sticky; top: 0; z-index: 5; background: var(--suave); padding: 8px 0 2px; margin-top: 4px; }
+.sticky-tiempo .pregunta-top { margin-top: 0; }
+.mini.zoom { padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+
+@media (max-width: 360px) {
+  .jugador #app { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .tarjeta { padding: 16px; }
+  .jugador h1 { font-size: 21px; }
+  .jugador h2, .texto-preg { font-size: 18px !important; }
+  .opcion { min-height: 56px; padding: 10px 12px; font-size: 17px; gap: 10px; }
+  .veredicto .grande { font-size: 22px; }
+  .puesto strong { font-size: 26px; }
+  .barra .logo { height: 18px; }
+}
+/* Celular en horizontal: las opciones en dos columnas para que quepan sin desplazar */
+@media (orientation: landscape) and (max-height: 520px) {
+  .jugador .barra { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+  .jugador .barra .logo { height: 18px; }
+  .jugador #app { max-width: 900px; padding-top: 8px; }
+  .jugador .opciones { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .jugador .opcion { min-height: 50px; padding: 8px 12px; font-size: 17px; }
+  .jugador .texto-preg { font-size: 18px !important; margin: 4px 0 8px; }
+  .jugador .tarjeta { padding: 14px 18px; margin: 8px 0; }
+  .jugador .emoji { font-size: 32px; }
+  .jugador .mini img { max-height: 110px; }
+}
+/* Tabletas: un poco más de ancho para leer cómodo */
+@media (min-width: 700px) and (orientation: portrait) {
+  .jugador #app { max-width: 600px; }
+  .jugador .texto-preg { font-size: 24px !important; }
+  .jugador .opcion { min-height: 72px; font-size: 21px; }
 }
