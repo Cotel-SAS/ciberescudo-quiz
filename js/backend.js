@@ -45,8 +45,18 @@
         return (u && !u.isAnonymous) ? { uid: u.uid, email: u.email } : null;
       },
       async ingresarFacilitador() {
-        const r = await authM.signInWithPopup(auth, new authM.GoogleAuthProvider());
-        return { uid: r.user.uid, email: r.user.email };
+        const prov = new authM.GoogleAuthProvider();
+        try {
+          const r = await authM.signInWithPopup(auth, prov);
+          return { uid: r.user.uid, email: r.user.email };
+        } catch (e) {
+          // Si el navegador bloquea la ventana emergente, se ingresa en la misma pestaña.
+          if (/popup-blocked|operation-not-supported/.test(e.code || '')) { await authM.signInWithRedirect(auth, prov); return null; }
+          throw e;
+        }
+      },
+      alIngresar(cb) {
+        return authM.onAuthStateChanged(auth, u => { if (u && !u.isAnonymous) cb({ uid: u.uid, email: u.email }); });
       },
       async salirFacilitador() { await authM.signOut(auth); },
 
@@ -181,6 +191,7 @@
       },
       async iniciarFacilitador() { return { uid: 'demo', email: 'modo demo' }; },
       async ingresarFacilitador() { return { uid: 'demo', email: 'modo demo' }; },
+      alIngresar() { return () => { }; },
       async salirFacilitador() { },
 
       async leerSesion(code) { return S[code] ? copia(S[code].data) : null; },

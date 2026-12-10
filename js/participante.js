@@ -81,7 +81,7 @@
       if (primera) pedirCodigo(demo
         ? 'No encontramos la sesión. En modo demo, el presentador debe estar abierto en este mismo navegador.'
         : 'No encontramos esa sesión. Revisa el código.');
-    }, 8000);
+    }, 20000);
     off = api.escucharSesion(code, async d => {
       if (primera) {
         primera = false; clearTimeout(espera);

@@ -60,7 +60,7 @@
     $info.replaceChildren(...limpio([
       demo ? h('span', { class: 'demo' }, 'MODO DEMO') : null,
       code ? h('span', null, 'Código ', h('strong', null, code)) : null,
-      code ? h('span', null, h('strong', null, fmt(jugadores.size)), ' jugadores') : null]));
+      code ? h('span', null, h('strong', null, fmt(jugadores.size)), jugadores.size === 1 ? ' jugador' : ' jugadores') : null]));
   }
 
   // ---------- 1. banco de preguntas ----------
@@ -97,15 +97,18 @@
   }
 
   // ---------- 2. ingreso del facilitador ----------
+  let offIngreso = null;
   async function pantallaIngreso(msg) {
     vista = 'ingreso';
+    // Continúa solo en cuanto Google confirme el ingreso (aunque la ventana emergente no avise).
+    if (!offIngreso) offIngreso = api.alIngresar(() => { if (offIngreso) { offIngreso(); offIngreso = null; } if (vista === 'ingreso') arrancar(); });
     pantalla(h('section', { class: 'panel centro' },
       h('h1', null, 'Ingreso del facilitador'),
       h('p', null, 'Ingresa con tu cuenta corporativa de Google. Solo las cuentas autorizadas en las reglas de Firestore pueden manejar el juego.'),
       msg ? h('p', { class: 'aviso' }, msg) : null,
       h('button', {
         class: 'btn grande', onclick: async () => {
-          try { await api.ingresarFacilitador(); arrancar(); }
+          try { const yo = await api.ingresarFacilitador(); if (yo && vista === 'ingreso') arrancar(); }
           catch (e) { console.error(e); pantallaIngreso('No se pudo ingresar: ' + (e.code || e.message)); }
         }
       }, 'Ingresar con Google')));
