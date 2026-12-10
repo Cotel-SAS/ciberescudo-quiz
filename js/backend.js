@@ -94,6 +94,15 @@
         })));
       },
 
+      // Banco de preguntas (con respuestas) guardado en Firestore; las reglas solo dejan leerlo al facilitador.
+      async leerBanco() {
+        const s = await fs.getDoc(fs.doc(db, 'privado', 'banco'));
+        return s.exists() ? s.data() : null;
+      },
+      async guardarBanco(b) {
+        await fs.setDoc(fs.doc(db, 'privado', 'banco'), { ...b, actualizado: new Date().toISOString().slice(0, 16).replace('T', ' ') });
+      },
+
       async borrarSesion(code) {
         for (const sub of ['respuestas', 'jugadores']) {
           const qs = await fs.getDocs(fs.collection(db, 'sesiones', code, sub));
@@ -220,6 +229,8 @@
         return () => quitar(esc.resp, l);
       },
       async borrarSesion(code) { delete S[code]; },
+      async leerBanco() { return null; },
+      async guardarBanco() { },
 
       // Solo modo demo: participantes simulados manejados por el presentador.
       simularJugador(code, uid, alias) { if (S[code]) { S[code].jug.set(uid, alias); notificarJug(code); } },

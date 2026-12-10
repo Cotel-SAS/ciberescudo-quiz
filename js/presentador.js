@@ -85,13 +85,19 @@
       try {
         banco = validarBanco(JSON.parse(await f.text()));
         lsSet(KEY_BANCO, JSON.stringify(banco));
+        if (api && api.modo === 'firebase') {
+          try { await api.guardarBanco(banco); bancoOrigen = 'Firebase'; avisar('Preguntas guardadas en Firebase: en otros computadores se cargarán solas.'); }
+          catch (e) { console.error(e); bancoOrigen = 'este navegador'; avisar('Se usarán en este navegador, pero no se pudieron guardar en Firebase.'); }
+        }
         arrancar();
       } catch (e) { pantallaBanco('No se pudo leer el archivo: ' + e.message); }
     });
     pantalla(h('section', { class: 'panel centro' },
       h('h1', null, 'Carga las preguntas'),
       h('p', null, 'Selecciona el archivo ', h('code', null, 'preguntas_CLAVE.json'), ' del kit de capacitación.'),
-      h('p', { class: 'sutil' }, 'Las respuestas correctas viven solo en ese archivo y en este navegador: nunca se publican en la página.'),
+      h('p', { class: 'sutil' }, demo
+        ? 'Modo demo: las preguntas se quedan en este navegador.'
+        : 'Se guardará en Firebase, visible solo para los facilitadores: desde ese momento cualquier computador las carga solo al ingresar. Nunca se publican en la página.'),
       msg ? h('p', { class: 'aviso' }, msg) : null,
       h('label', { class: 'btn grande', for: 'archivo' }, 'Elegir archivo…'), inp));
   }
@@ -142,11 +148,11 @@
     const continuar = () => { code = previo; restaurar(previa); };
     pantalla(h('section', { class: 'panel centro' },
       h('h1', null, cfg.titulo || 'Quiz #CiberEscudo'),
-      h('p', null, `${banco.preguntas.length} preguntas cargadas.`),
+      h('p', null, `${banco.preguntas.length} preguntas cargadas`, bancoOrigen ? ` desde ${bancoOrigen}.` : '.'),
       h('div', { class: 'fila-botones' },
         h('button', { class: 'btn grande', onclick: crear }, 'Crear sesión nueva'),
         previa && previa.fase !== 'final' ? h('button', { class: 'btn sec grande', onclick: continuar }, `Continuar sesión ${previo}`) : null),
-      h('p', { class: 'sutil' }, h('a', { href: '#', onclick: ev => { ev.preventDefault(); lsDel(KEY_BANCO); banco = null; pantallaBanco(); } }, 'Cambiar archivo de preguntas'))));
+      h('p', { class: 'sutil' }, h('a', { href: '#', onclick: ev => { ev.preventDefault(); lsDel(KEY_BANCO); banco = null; pantallaBanco(); } }, 'Cargar otro archivo de preguntas'))));
   }
 
   function restaurar(d) {
@@ -465,17 +471,27 @@
   });
 
   // ---------- arranque ----------
+  let bancoOrigen = '';
   async function arrancar() {
-    if (!banco) {
-      try { const b = lsGet(KEY_BANCO); if (b) banco = validarBanco(JSON.parse(b)); } catch (e) { banco = null; }
-    }
-    if (!banco) return pantallaBanco();
     if (!api) {
       try { api = await window.CiberBackend.crear('host'); }
       catch (e) { console.error(e); return pantalla(h('section', { class: 'panel centro' }, h('h1', null, 'Sin conexión'), h('p', null, 'No se pudo cargar Firebase. Revisa la conexión y recarga.'))); }
     }
     const yo = await api.iniciarFacilitador();
     if (!yo) return pantallaIngreso();
+    if (!banco) {
+      // 1) Firebase: así cualquier computador del facilitador tiene las preguntas sin cargar nada.
+      pantalla(h('section', { class: 'panel centro' }, h('h1', null, 'Cargando preguntas…')));
+      try {
+        const b = await api.leerBanco();
+        if (b) { banco = validarBanco(b); bancoOrigen = 'Firebase'; lsSet(KEY_BANCO, JSON.stringify(banco)); }
+      } catch (e) { console.warn('No se pudo leer el banco de Firebase', e); }
+    }
+    if (!banco) {
+      // 2) Copia guardada en este navegador (por si no hay conexión con Firebase).
+      try { const b = lsGet(KEY_BANCO); if (b) { banco = validarBanco(JSON.parse(b)); bancoOrigen = 'este navegador'; } } catch (e) { banco = null; }
+    }
+    if (!banco) return pantallaBanco();     // 3) Último recurso: el archivo del kit.
     barraInfo();
     pantallaSesion();
   }
