@@ -164,7 +164,7 @@
       try { await api.marcarSesionActual(code); } catch (e) { console.warn('No se pudo marcar la sesión activa', e); }
       conectar(); lobby();
     };
-    const continuar = () => { code = previo; restaurar(previa); };
+    const continuar = () => { code = previo; lsSet(KEY_SES, code); restaurar(previa); };
     pantalla(h('section', { class: 'panel centro' },
       h('h1', null, cfg.titulo || 'Quiz #CiberEscudo'),
       h('p', null, `${banco.preguntas.length} preguntas cargadas`, bancoOrigen ? ` desde ${bancoOrigen}.` : '.'),
@@ -203,6 +203,7 @@
       barraInfo();
       if (vista === 'lobby') pintarLobby();
       if (vista === 'pregunta') pintarConteo();
+      if (vista === 'pausa' || vista === 'resultado') refrescarRanking();
     });
   }
 
@@ -405,8 +406,22 @@
     animarRanking(lista);
   }
 
+  // Redibuja el ranking cuando llegan jugadores después de pintarlo (sesión recuperada o alguien que entra en la pausa).
+  let rankingEl = null, rankingTimer = null;
+  function refrescarRanking() {
+    clearTimeout(rankingTimer);
+    rankingTimer = setTimeout(() => {
+      if (!rankingEl || !rankingEl.isConnected) return;
+      if (vista === 'pausa' || (vista === 'resultado' && rankingEl.dataset.vacio === '1')) {
+        posPrevia = new Map(ranking().map(x => [x.uid, x.puesto]));
+        animarRanking(rankingEl);
+      }
+    }, 400);
+  }
+
   function animarRanking(cont) {
     const rk = ranking().slice(0, 10);
+    rankingEl = cont; cont.dataset.vacio = rk.length ? '0' : '1';
     const pts = (ses && ses.pts) || {};
     cont.style.height = (rk.length * FILA) + 'px';
     const filas = rk.map((x, i) => {
