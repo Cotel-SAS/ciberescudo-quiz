@@ -52,6 +52,19 @@
   };
   // En la web basta la dirección corta: sin código, el participante entra a la sesión activa.
   const urlCorta = () => demo ? urlJugador().replace(/^https?:\/\//, '') : urlJugador().replace(/^https?:\/\//, '').replace(/\/?\?s=\d+$/, '');
+  // Partes del juego: un solo ranking; entre partes los celulares esperan con sus puntos guardados.
+  const parteDe = i => (banco.preguntas[i] && banco.preguntas[i].parte) || 1;
+  const hayPartes = () => banco.preguntas.some(q => (q.parte || 1) !== 1);
+  const deLaParte = i => banco.preguntas.filter(q => (q.parte || 1) === parteDe(i));
+  const numTxt = i => hayPartes()
+    ? `Parte ${parteDe(i)} · Pregunta ${deLaParte(i).indexOf(banco.preguntas[i]) + 1} de ${deLaParte(i).length}`
+    : numTxt(i);
+  function avanzar() {
+    const sig = banco.preguntas[idx + 1];
+    if (!sig) return final();
+    if ((sig.parte || 1) !== parteDe(idx)) return pausa();
+    previa(idx + 1);
+  }
   function avisar(t) {
     const el = h('div', { class: 'toast', role: 'status' }, t);
     document.body.append(el); setTimeout(() => el.remove(), 4000);
@@ -129,7 +142,11 @@
 
   async function pantallaSesion() {
     vista = 'sesion';
-    const previo = lsGet(KEY_SES);
+    let previo = lsGet(KEY_SES);
+    if (!previo && !demo) {
+      // Otro computador o navegador: se ofrece continuar la sesión activa guardada en Firebase.
+      try { const act = await api.leerSesionActual(); if (act && act.code && (!act.creada || Date.now() - act.creada < 12 * 3600 * 1000)) previo = act.code; } catch (e) { /* sin sesión activa */ }
+    }
     let previa = null;
     if (previo) { try { previa = await api.leerSesion(previo); } catch (e) { previa = null; } }
     const crear = async () => {
@@ -153,7 +170,7 @@
       h('p', null, `${banco.preguntas.length} preguntas cargadas`, bancoOrigen ? ` desde ${bancoOrigen}.` : '.'),
       h('div', { class: 'fila-botones' },
         h('button', { class: 'btn grande', onclick: crear }, 'Crear sesión nueva'),
-        previa && previa.fase !== 'final' ? h('button', { class: 'btn sec grande', onclick: continuar }, `Continuar sesión ${previo}`) : null),
+        previa && previa.fase !== 'final' ? h('button', { class: 'btn sec grande', onclick: continuar }, previa.fase === 'pausa' ? `Continuar sesión ${previo} · parte ${previa.sigParte || 2}` : `Continuar sesión ${previo}`) : null),
       h('p', { class: 'sutil' }, h('a', { href: '#', onclick: ev => { ev.preventDefault(); lsDel(KEY_BANCO); banco = null; pantallaBanco(); } }, 'Cargar otro archivo de preguntas'))));
   }
 
@@ -162,9 +179,11 @@
     ocultos = new Set(d.ocultos || []);
     Object.entries(d.pts || {}).forEach(([uid, v]) => puntos.set(uid, { total: v[0], aciertos: v[4] || 0, respondidas: v[5] || 0, t: v[6] || 0 }));
     idx = d.q ? banco.preguntas.findIndex(q => q.id === d.q.id) : -1;
+    if (d.fase === 'pausa' && d.sigQ) { const k = banco.preguntas.findIndex(q => q.id === d.sigQ); if (k > 0) idx = k - 1; }
     conectar();
     if (d.fase === 'lobby' || idx < 0) return lobby();
     if (d.fase === 'final') return final();
+    if (d.fase === 'pausa') return pausaPantalla();
     if (d.fase === 'pregunta') {
       // La pregunta quedó abierta cuando se recargó la página: se recogen sus respuestas y se cierra.
       vista = 'pregunta'; cerrando = false; respuestas = new Map(); abreLocal = Date.now();
@@ -201,7 +220,8 @@
         h('ol', { class: 'pasos' },
           h('li', null, 'Escanea el código QR o entra a ', h('strong', { class: 'url' }, urlCorta())),
           h('li', null, 'Escribe tu nombre + área (ej.: «Ana-Compras»)'),
-          h('li', null, 'Acierta rápido para sumar más puntos')),
+          h('li', null, 'Acierta rápido para sumar más puntos'),
+          hayPartes() ? h('li', null, 'Son 2 partes, con un solo ranking: escaneas una sola vez') : null),
         h('div', { class: 'codigo-grande' }, h('span', null, 'Código'), h('strong', null, code)),
         cuenta),
       h('div', { class: 'lobby-der' }, qr)),
@@ -230,15 +250,15 @@
   }
 
   let qrLib = null;
-  function dibujarQR(el, texto) {
-    const pintar = () => { try { el.replaceChildren(); new window.QRCode(el, { text: texto, width: 260, height: 260, correctLevel: window.QRCode.CorrectLevel.M }); } catch (e) { el.textContent = ''; } };
+  function dibujarQR(el, texto, lado = 260) {
+    const pintar = () => { try { el.replaceChildren(); new window.QRCode(el, { text: texto, width: lado, height: lado, correctLevel: window.QRCode.CorrectLevel.M }); } catch (e) { el.textContent = ''; } };
     if (window.QRCode) return pintar();
     if (!qrLib) qrLib = new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
       s.onload = res; s.onerror = rej; document.head.append(s);
     });
-    qrLib.then(pintar).catch(() => { el.append(h('p', { class: 'sutil' }, 'Sin QR: comparte el enlace en el chat.')); });
+    qrLib.then(pintar).catch(() => { el.append(h('p', { class: 'sutil' }, 'Sin QR: comparte el enlace corto.')); });
   }
 
   // ---------- 5. pregunta: vista previa (solo en esta pantalla) ----------
@@ -246,14 +266,14 @@
     idx = i; vista = 'previa';
     const q = banco.preguntas[i];
     pantalla(h('section', { class: 'preg' + (q.img ? ' con-img' : '') },
-      h('div', { class: 'preg-cab' }, h('span', { class: 'chip-num' }, `Pregunta ${i + 1} de ${banco.preguntas.length}`), h('span', { class: 'bloque' }, q.bloque || '')),
+      h('div', { class: 'preg-cab' }, h('span', { class: 'chip-num' }, numTxt(i)), h('span', { class: 'bloque' }, q.bloque || '')),
       h('div', { class: 'preg-cuerpo' },
         h('h1', { class: 'preg-texto' }, q.texto),
         q.img ? h('img', { class: 'preg-img', src: 'img/' + q.img, alt: '' }) : null),
       h('footer', { class: 'acciones' },
-        h('span', { class: 'sutil' }, q.img ? 'Deja que lean la imagen y comenten las señales en el chat.' : 'Lee la pregunta en voz alta.'),
+        h('span', { class: 'sutil' }, q.img ? 'Deja que lean la imagen y señala 2 o 3 detalles antes de abrir.' : 'Lee la pregunta en voz alta.'),
         h('div', { class: 'fila-botones', style: 'margin:0' },
-          h('button', { class: 'btn sec', title: 'Pasa a la siguiente pregunta sin votar esta', onclick: () => (banco.preguntas[idx + 1] ? previa(idx + 1) : final()) }, 'Saltar'),
+          h('button', { class: 'btn sec', title: 'Pasa a la siguiente pregunta sin votar esta', onclick: avanzar }, 'Saltar'),
           h('button', { class: 'btn', onclick: abrir }, `Abrir votación · ${q.segundos} s ▶`)))));
   }
 
@@ -263,7 +283,8 @@
     if (vista !== 'previa') return;
     const q = banco.preguntas[idx];
     vista = 'pregunta'; cerrando = false; respuestas = new Map();
-    const publica = { id: q.id, n: idx + 1, total: banco.preguntas.length, bloque: q.bloque || '', texto: q.texto, img: q.img || null, opciones: q.opciones };
+    const enP = deLaParte(idx);
+    const publica = { id: q.id, n: enP.indexOf(q) + 1, total: enP.length, parte: hayPartes() ? parteDe(idx) : null, bloque: q.bloque || '', texto: q.texto, img: q.img || null, opciones: q.opciones };
     try {
       await api.actualizarSesion(code, { fase: 'pregunta', q: publica, dur: q.segundos, abre: api.ahora(), correcta: null, conteo: [], nota: '' });
     } catch (e) { console.error(e); vista = 'previa'; return avisar('No se pudo abrir la votación. Revisa la conexión.'); }
@@ -280,7 +301,7 @@
     const conteo = h('div', { class: 'conteo' });
     refsPreg = { anillo, conteo };
     pantalla(h('section', { class: 'preg' + (q.img ? ' con-img' : '') },
-      h('div', { class: 'preg-cab' }, h('span', { class: 'chip-num' }, `Pregunta ${idx + 1} de ${banco.preguntas.length}`), h('span', { class: 'bloque' }, q.bloque || '')),
+      h('div', { class: 'preg-cab' }, h('span', { class: 'chip-num' }, numTxt(idx)), h('span', { class: 'bloque' }, q.bloque || '')),
       h('div', { class: 'preg-cuerpo' },
         h('div', { class: 'preg-izq' },
           h('h1', { class: 'preg-texto' }, q.texto),
@@ -363,10 +384,11 @@
     const total = conteo.reduce((a, b) => a + b, 0);
     const siguiente = banco.preguntas[idx + 1];
     const cambiaBloque = siguiente && siguiente.bloque !== q.bloque;
+    const finParte = siguiente && (siguiente.parte || 1) !== (q.parte || 1);
     const lista = h('div', { class: 'ranking' });
     pantalla(h('section', { class: 'resultado' },
       h('div', { class: 'res-izq' },
-        h('div', { class: 'preg-cab' }, h('span', { class: 'chip-num' }, `Pregunta ${idx + 1} de ${banco.preguntas.length}`), h('span', { class: 'bloque' }, q.bloque || '')),
+        h('div', { class: 'preg-cab' }, h('span', { class: 'chip-num' }, numTxt(idx)), h('span', { class: 'bloque' }, q.bloque || '')),
         h('h2', { class: 'res-texto' }, q.texto),
         h('div', { class: 'barras' }, q.opciones.map((t, k) => h('div', { class: 'barra-op ' + (k === q.correcta ? 'correcta' : 'otra') },
           h('div', { class: 'barra-et' }, h('span', { class: 'fig' }, FIGURAS[k]), h('span', null, t), k === q.correcta ? h('span', { class: 'check' }, '✔') : null),
@@ -375,9 +397,11 @@
         q.nota ? h('p', { class: 'nota' }, q.nota) : null),
       h('div', { class: 'res-der' }, h('h2', null, 'Ranking'), lista)),
       h('footer', { class: 'acciones' },
-        cambiaBloque ? h('span', { class: 'sutil' }, `Siguiente: ${siguiente.bloque}. Vuelve a PowerPoint si toca contenido.`) : h('span'),
-        siguiente ? h('button', { class: 'btn', onclick: () => previa(idx + 1) }, 'Siguiente pregunta ▶')
-          : h('button', { class: 'btn', onclick: final }, 'Ver podio final 🏆')));
+        finParte ? h('span', { class: 'sutil' }, `Fin de la parte ${q.parte || 1}: los celulares guardan los puntos y esperan la parte ${siguiente.parte}.`)
+          : cambiaBloque ? h('span', { class: 'sutil' }, `Siguiente: ${siguiente.bloque}.`) : h('span'),
+        !siguiente ? h('button', { class: 'btn', onclick: final }, 'Ver podio final 🏆')
+          : finParte ? h('button', { class: 'btn', onclick: pausa }, `Terminar parte ${q.parte || 1} ⏸`)
+            : h('button', { class: 'btn', onclick: () => previa(idx + 1) }, 'Siguiente pregunta ▶')));
     animarRanking(lista);
   }
 
@@ -403,6 +427,41 @@
     setTimeout(() => {
       filas.forEach(([el, i]) => { el.style.transform = `translateY(${i * FILA}px)`; el.style.opacity = 1; });
     }, 60);
+  }
+
+  // ---------- 8b. pausa entre partes ----------
+  async function pausa() {
+    vista = 'pausa';
+    const sig = banco.preguntas[idx + 1];
+    const rk = ranking();
+    const top = rk.slice(0, 10).map(x => ({ u: x.uid, a: nombre(x.uid), p: x.total, d: 0, r: x.puesto }));
+    const pts = {};
+    rk.forEach(x => { pts[x.uid] = [x.total, x.puesto, 0, -1, x.aciertos, x.respondidas, x.t]; });
+    try {
+      await api.actualizarSesion(code, { fase: 'pausa', parte: parteDe(idx), sigQ: sig ? sig.id : null, sigParte: sig ? (sig.parte || 1) : null, top, pts, jugadores: jugadores.size, nota: '' });
+    } catch (e) { console.error(e); avisar('No se pudo avisar la pausa a los celulares. Revisa la conexión.'); }
+    pausaPantalla();
+  }
+
+  function pausaPantalla() {
+    vista = 'pausa';
+    const parte = parteDe(idx), sig = banco.preguntas[idx + 1];
+    const qr = h('div', { class: 'qr peq', 'aria-label': 'Código QR para unirse' });
+    const lista = h('div', { class: 'ranking' });
+    posPrevia = new Map(ranking().map(x => [x.uid, x.puesto]));
+    pantalla(h('section', { class: 'resultado' },
+      h('div', { class: 'res-izq pausa' },
+        h('div', { class: 'preg-cab' }, h('span', { class: 'chip-num' }, `Fin de la parte ${parte}`)),
+        h('h1', null, '¡Tus puntos quedan ', h('span', { class: 'acento' }, 'guardados'), '!'),
+        h('p', { class: 'nota' }, sig ? `La parte ${sig.parte || parte + 1} empieza más adelante, a mitad de la capacitación, y el ranking sigue sumando. Deja abierta la página del quiz en el celular.` : ''),
+        h('div', { class: 'pausa-qr' }, qr,
+          h('p', null, '¿Llegaste tarde? Escanea y únete ahora en ', h('strong', { class: 'url' }, urlCorta())))),
+      h('div', { class: 'res-der' }, h('h2', null, 'Ranking'), lista)),
+      h('footer', { class: 'acciones' },
+        h('span', { class: 'sutil' }, 'Vuelve a PowerPoint. Deja esta pestaña abierta; si se cierra, al volver usa «Continuar sesión».'),
+        sig ? h('button', { class: 'btn', onclick: () => previa(idx + 1) }, `Comenzar parte ${sig.parte || parte + 1} ▶`) : null));
+    dibujarQR(qr, urlJugador(), 170);
+    animarRanking(lista);
   }
 
   // ---------- 9. final ----------
@@ -471,7 +530,8 @@
     ev.preventDefault();
     if (vista === 'lobby') previa(0);
     else if (vista === 'previa') abrir();
-    else if (vista === 'resultado') (banco.preguntas[idx + 1] ? previa(idx + 1) : final());
+    else if (vista === 'resultado') avanzar();
+    else if (vista === 'pausa' && banco.preguntas[idx + 1]) previa(idx + 1);
   });
 
   // ---------- arranque ----------

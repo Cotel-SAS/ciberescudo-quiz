@@ -253,3 +253,9 @@ ol.resto li span + span { color: var(--amarillo); margin-left: 8px; font-weight:
   .jugador .texto-preg { font-size: 24px !important; }
   .jugador .opcion { min-height: 72px; font-size: 21px; }
 }
+
+/* Pausa entre partes (pantalla del facilitador) */
+.qr.peq { min-width: 202px; min-height: 202px; padding: 14px; border-radius: 14px; }
+.res-izq.pausa h1 { font-size: 40px; margin: 14px 0 10px; }
+.pausa-qr { display: flex; align-items: center; gap: 22px; margin-top: 18px; }
+.pausa-qr p { font-size: 20px; margin: 0; }

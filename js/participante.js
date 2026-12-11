@@ -157,10 +157,12 @@
       h('div', { class: 'emoji', 'aria-hidden': 'true' }, '🛡️'),
       h('h2', null, `¡Estás dentro, ${alias}!`),
       h('p', null, 'Mira la pantalla del facilitador: el juego empieza en un momento.'),
-      h('p', { class: 'ayuda' }, 'Acertar suma puntos, y acertar rápido suma más.')));
+      h('p', { class: 'ayuda' }, 'Acertar suma puntos, y acertar rápido suma más.'),
+      h('p', { class: 'ayuda' }, 'El juego tiene 2 partes: ahora y a mitad de la capacitación. Tus puntos se suman en un solo ranking.')));
     if (f === 'pregunta') return pregunta();
     if (f === 'resultado') return resultado();
     if (f === 'final') return final();
+    if (f === 'pausa') return pausa();
     pantalla(cabecera(), tarjeta(h('p', null, 'Espera la siguiente pregunta…')));
   }
 
@@ -208,7 +210,7 @@
     pantalla(cabecera(),
       // El tiempo queda fijo arriba aunque la persona desplace la pantalla en celulares pequeños.
       h('div', { class: 'sticky-tiempo' },
-        h('div', { class: 'pregunta-top' }, h('span', { class: 'chip' }, `Pregunta ${q.n} de ${q.total}`), seg),
+        h('div', { class: 'pregunta-top' }, h('span', { class: 'chip' }, q.parte ? `Parte ${q.parte} · ${q.n} de ${q.total}` : `Pregunta ${q.n} de ${q.total}`), seg),
         barra),
       h('h2', { class: 'texto-preg' }, q.texto),
       h('div', { class: 'opciones' }, botones),
@@ -260,6 +262,18 @@
       ses.nota ? h('section', { class: 'nota' }, h('strong', null, '¿Por qué? '), ses.nota) : null,
       h('h3', null, 'Top 5'), topLista(5),
       h('p', { class: 'ayuda centro' }, 'Espera la siguiente pregunta…'));
+  }
+
+  function pausa() {
+    const mio = (ses.pts || {})[uid];
+    pantalla(cabecera(), tarjeta(
+      h('div', { class: 'emoji', 'aria-hidden': 'true' }, '⏸️'),
+      h('h2', null, `¡Terminó la parte ${ses.parte || 1}!`),
+      mio ? h('p', { class: 'puesto' }, 'Vas en el puesto ', h('strong', null, `#${mio[1]}`), ` de ${fmt(ses.jugadores)}`) : null,
+      mio ? h('p', { class: 'total' }, `${fmt(mio[0])} puntos`) : null,
+      h('p', { class: 'centro' }, `Tus puntos quedan guardados. La parte ${ses.sigParte || 2} empieza a mitad de la capacitación.`),
+      h('p', { class: 'ayuda centro' }, 'Deja esta página abierta (puedes bloquear el celular). Si se cierra, escanea otra vez el QR con el mismo celular y el mismo navegador: entrarás con tu nombre y tus puntos.')),
+      h('h3', null, 'Top 5'), topLista(5));
   }
 
   function final() {
