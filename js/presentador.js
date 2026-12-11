@@ -252,7 +252,9 @@
         q.img ? h('img', { class: 'preg-img', src: 'img/' + q.img, alt: '' }) : null),
       h('footer', { class: 'acciones' },
         h('span', { class: 'sutil' }, q.img ? 'Deja que lean la imagen y comenten las señales en el chat.' : 'Lee la pregunta en voz alta.'),
-        h('button', { class: 'btn', onclick: abrir }, `Abrir votación · ${q.segundos} s ▶`))));
+        h('div', { class: 'fila-botones', style: 'margin:0' },
+          h('button', { class: 'btn sec', title: 'Pasa a la siguiente pregunta sin votar esta', onclick: () => (banco.preguntas[idx + 1] ? previa(idx + 1) : final()) }, 'Saltar'),
+          h('button', { class: 'btn', onclick: abrir }, `Abrir votación · ${q.segundos} s ▶`)))));
   }
 
   // ---------- 6. pregunta abierta ----------
