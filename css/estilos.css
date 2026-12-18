@@ -259,3 +259,11 @@ ol.resto li span + span { color: var(--amarillo); margin-left: 8px; font-weight:
 .res-izq.pausa h1 { font-size: 40px; margin: 14px 0 10px; }
 .pausa-qr { display: flex; align-items: center; gap: 22px; margin-top: 18px; }
 .pausa-qr p { font-size: 20px; margin: 0; }
+
+/* Ranking en vivo con todos los jugadores */
+.resultado { flex: 1; min-height: 0; overflow: hidden; }
+.res-der { min-height: 0; display: flex; flex-direction: column; }
+.res-der h2 small { color: #D6D6D8; font-size: 16px; font-weight: 600; }
+.ranking-caja { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; }
+.rank-caja { position: relative; max-height: 52vh; overflow-y: auto; border-radius: 10px; -webkit-overflow-scrolling: touch; }
+@media (max-width: 900px) { .resultado { overflow: visible; } .ranking-caja { overflow: visible; } }

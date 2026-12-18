@@ -38,7 +38,7 @@
     return el;
   }
   const limpio = kids => kids.filter(k => k != null && k !== false);
-  const pantalla = (...kids) => { $app.replaceChildren(...limpio(kids)); };
+  const pantalla = (...kids) => { if (typeof recorrido !== 'undefined' && recorrido) { clearInterval(recorrido); recorrido = null; } $app.replaceChildren(...limpio(kids)); };
   const fmt = n => Number(n || 0).toLocaleString('es-CO');
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
@@ -369,7 +369,7 @@
       const est = r ? (r.o === q.correcta ? 1 : 0) : -1;
       pts[x.uid] = [x.total, x.puesto, deltas.get(x.uid) || 0, est, x.aciertos, x.respondidas, x.t];
     });
-    const top = rk.slice(0, 10).map(x => ({ u: x.uid, a: nombre(x.uid), p: x.total, d: deltas.get(x.uid) || 0, r: x.puesto }));
+    const top = rk.map(x => ({ u: x.uid, a: nombre(x.uid), p: x.total, r: x.puesto }));
     try {
       await api.actualizarSesion(code, { fase: 'resultado', correcta: q.correcta, conteo, top, pts, jugadores: jugadores.size, respondieron: respuestas.size, nota: q.nota || '' });
     } catch (e) { console.error(e); avisar('No se pudo publicar el resultado. Revisa la conexión y pulsa «Reintentar».'); }
@@ -396,15 +396,30 @@
           h('div', { class: 'barra-fondo' }, h('div', { class: `barra-fill c${k}`, style: `width:${conteo[k] / max * 100}%` })),
           h('span', { class: 'barra-n' }, `${fmt(conteo[k])}${total ? ' · ' + Math.round(conteo[k] / total * 100) + ' %' : ''}`)))),
         q.nota ? h('p', { class: 'nota' }, q.nota) : null),
-      h('div', { class: 'res-der' }, h('h2', null, 'Ranking'), lista)),
+      h('div', { class: 'res-der' }, h('h2', null, 'Ranking', jugadores.size > 10 ? h('small', null, ` · ${fmt(jugadores.size)} jugadores`) : null), h('div', { class: 'ranking-caja' }, lista))),
       h('footer', { class: 'acciones' },
         finParte ? h('span', { class: 'sutil' }, `Fin de la parte ${q.parte || 1}: los celulares guardan los puntos y esperan la parte ${siguiente.parte}.`)
           : cambiaBloque ? h('span', { class: 'sutil' }, `Siguiente: ${siguiente.bloque}.`) : h('span'),
-        !siguiente ? h('button', { class: 'btn', onclick: final }, 'Ver podio final 🏆')
-          : finParte ? h('button', { class: 'btn', onclick: pausa }, `Terminar parte ${q.parte || 1} ⏸`)
-            : h('button', { class: 'btn', onclick: () => previa(idx + 1) }, 'Siguiente pregunta ▶')));
+        h('div', { class: 'fila-botones', style: 'margin:0' }, btnRecorrer(),
+          !siguiente ? h('button', { class: 'btn', onclick: final }, 'Ver podio final 🏆')
+            : finParte ? h('button', { class: 'btn', onclick: pausa }, `Terminar parte ${q.parte || 1} ⏸`)
+              : h('button', { class: 'btn', onclick: () => previa(idx + 1) }, 'Siguiente pregunta ▶'))));
     animarRanking(lista);
   }
+
+  // Recorre el ranking completo despacio (para que todos se vean en la pantalla compartida); otro clic lo detiene.
+  let recorrido = null;
+  function recorrerRanking() {
+    if (recorrido) { clearInterval(recorrido); recorrido = null; return; }
+    const caja = document.querySelector('.ranking-caja'); if (!caja) return;
+    const total = caja.scrollHeight - caja.clientHeight; if (total <= 0) return avisar('Todos caben en pantalla.');
+    const ini = caja.scrollTop, dur = Math.min(60000, Math.max(8000, total * 8)), t0 = Date.now();
+    recorrido = setInterval(() => {                 // con temporizador (no depende de que la pestaña esté al frente)
+      const k = Math.min(1, (Date.now() - t0) / dur); caja.scrollTop = ini + (total - ini) * k;
+      if (k >= 1) { clearInterval(recorrido); recorrido = null; }
+    }, 30);
+  }
+  const btnRecorrer = () => jugadores.size > 10 ? h('button', { class: 'btn sec', title: 'Desplaza el ranking completo; otro clic lo detiene', onclick: recorrerRanking }, 'Recorrer ranking ↓') : null;
 
   // Redibuja el ranking cuando llegan jugadores después de pintarlo (sesión recuperada o alguien que entra en la pausa).
   let rankingEl = null, rankingTimer = null;
@@ -420,11 +435,18 @@
   }
 
   function animarRanking(cont) {
-    const rk = ranking().slice(0, 10);
+    const rk = ranking();                         // TODOS los jugadores; la caja se desplaza
+    const ANIM = 14;                              // solo las primeras filas se animan; el resto aparece ya en su lugar
     rankingEl = cont; cont.dataset.vacio = rk.length ? '0' : '1';
     const pts = (ses && ses.pts) || {};
     cont.style.height = (rk.length * FILA) + 'px';
     const filas = rk.map((x, i) => {
+      if (i >= ANIM) {
+        return [h('div', { class: 'fila', style: `transform:translateY(${i * FILA}px);transition:none` },
+          h('span', { class: 'pos' }, x.puesto),
+          h('button', { class: 'nom', title: 'Clic para ocultar este alias', onclick: () => { alternarOculto(x.uid).then(() => animarRanking(cont)); } }, nombre(x.uid)),
+          h('span', { class: 'delta vacio' }), h('span', { class: 'sube' }), h('span', { class: 'pun' }, fmt(x.total))), -1];
+      }
       const antes = posPrevia.has(x.uid) ? Math.min(posPrevia.get(x.uid) - 1, 11) : 11;
       const delta = (pts[x.uid] && pts[x.uid][2]) || 0;
       const subio = posPrevia.has(x.uid) && posPrevia.get(x.uid) > x.puesto;
@@ -440,7 +462,7 @@
     if (!rk.length) cont.append(h('p', { class: 'sutil' }, 'Aún no hay jugadores.'));
     void cont.offsetHeight;                       // fija la posición inicial antes de animar
     setTimeout(() => {
-      filas.forEach(([el, i]) => { el.style.transform = `translateY(${i * FILA}px)`; el.style.opacity = 1; });
+      filas.forEach(([el, i]) => { if (i >= 0) { el.style.transform = `translateY(${i * FILA}px)`; el.style.opacity = 1; } });
     }, 60);
   }
 
@@ -449,7 +471,7 @@
     vista = 'pausa';
     const sig = banco.preguntas[idx + 1];
     const rk = ranking();
-    const top = rk.slice(0, 10).map(x => ({ u: x.uid, a: nombre(x.uid), p: x.total, d: 0, r: x.puesto }));
+    const top = rk.map(x => ({ u: x.uid, a: nombre(x.uid), p: x.total, r: x.puesto }));
     const pts = {};
     rk.forEach(x => { pts[x.uid] = [x.total, x.puesto, 0, -1, x.aciertos, x.respondidas, x.t]; });
     try {
@@ -471,10 +493,10 @@
         h('p', { class: 'nota' }, sig ? `La parte ${sig.parte || parte + 1} empieza más adelante, a mitad de la capacitación, y el ranking sigue sumando. Deja abierta la página del quiz en el celular.` : ''),
         h('div', { class: 'pausa-qr' }, qr,
           h('p', null, '¿Llegaste tarde? Escanea y únete ahora en ', h('strong', { class: 'url' }, urlCorta())))),
-      h('div', { class: 'res-der' }, h('h2', null, 'Ranking'), lista)),
+      h('div', { class: 'res-der' }, h('h2', null, 'Ranking', jugadores.size > 10 ? h('small', null, ` · ${fmt(jugadores.size)} jugadores`) : null), h('div', { class: 'ranking-caja' }, lista))),
       h('footer', { class: 'acciones' },
         h('span', { class: 'sutil' }, 'Vuelve a PowerPoint. Deja esta pestaña abierta; si se cierra, al volver usa «Continuar sesión».'),
-        sig ? h('button', { class: 'btn', onclick: () => previa(idx + 1) }, `Comenzar parte ${sig.parte || parte + 1} ▶`) : null));
+        h('div', { class: 'fila-botones', style: 'margin:0' }, btnRecorrer(), sig ? h('button', { class: 'btn', onclick: () => previa(idx + 1) }, `Comenzar parte ${sig.parte || parte + 1} ▶`) : null)));
     dibujarQR(qr, urlJugador(), 170);
     animarRanking(lista);
   }
@@ -483,7 +505,7 @@
   async function final() {
     vista = 'final';
     const rk = ranking();
-    const top = rk.slice(0, 10).map(x => ({ u: x.uid, a: nombre(x.uid), p: x.total, d: 0, r: x.puesto }));
+    const top = rk.slice(0, 3).map(x => ({ u: x.uid, a: nombre(x.uid), p: x.total, r: x.puesto }));
     try { await api.actualizarSesion(code, { fase: 'final', top }); } catch (e) { console.error(e); }
     const podio = [1, 0, 2].map(i => rk[i] ? h('div', { class: `escalon e${i + 1}` },
       h('div', { class: 'medalla' }, ['🥇', '🥈', '🥉'][i]),
@@ -492,8 +514,7 @@
       h('div', { class: 'bloque-podio' }, rk[i].puesto)) : h('div'));
     pantalla(h('section', { class: 'final' },
       h('h1', null, '¡Felicitaciones, ', h('span', { class: 'acento' }, '#CiberEscudo'), '!'),
-      h('div', { class: 'podio-grid' }, podio),
-      h('ol', { class: 'resto', start: '4' }, rk.slice(3, 10).map(x => h('li', null, h('span', null, nombre(x.uid)), h('span', null, fmt(x.total) + ' pts'))))),
+      h('div', { class: 'podio-grid' }, podio)),
       h('footer', { class: 'acciones' },
         h('button', { class: 'btn sec', onclick: descargarCSV }, 'Descargar resultados (CSV)'),
         h('button', { class: 'btn sec', onclick: borrar }, 'Borrar datos de la sesión'),

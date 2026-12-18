@@ -147,7 +147,7 @@
   function cabecera() {
     const mio = (ses.pts || {})[uid];
     return h('div', { class: 'yo' }, h('span', { class: 'yo-alias' }, alias),
-      h('span', { class: 'yo-pts' }, mio ? `${fmt(mio[0])} pts · #${mio[1]}` : '0 pts'));
+      h('span', { class: 'yo-pts' }, mio ? `Puesto #${mio[1]} · ${fmt(mio[0])} pts` : '0 pts'));
   }
 
   function render() {
@@ -247,6 +247,13 @@
         h('span', { class: 'pun' }, fmt(x.p)))));
   }
 
+  // Ranking en vivo con todos los jugadores; tu fila va resaltada y la lista se desplaza hasta ella.
+  function rankingCaja() {
+    const caja = h('div', { class: 'rank-caja' }, topLista(Infinity));
+    requestAnimationFrame(() => { const yo = caja.querySelector('li.soy'); if (yo && yo.offsetTop > caja.clientHeight - 70) caja.scrollTop = Math.max(0, yo.offsetTop - caja.clientHeight / 2); });
+    return caja;
+  }
+
   function resultado() {
     const mio = (ses.pts || {})[uid] || [0, '-', 0, -1];
     const [total, puesto, delta, est] = mio;
@@ -260,8 +267,8 @@
       tarjeta(h('p', { class: 'puesto' }, 'Vas en el puesto ', h('strong', null, `#${puesto}`), ` de ${fmt(ses.jugadores)}`),
         h('p', { class: 'total' }, `${fmt(total)} puntos`)),
       ses.nota ? h('section', { class: 'nota' }, h('strong', null, '¿Por qué? '), ses.nota) : null,
-      h('h3', null, 'Top 5'), topLista(5),
-      h('p', { class: 'ayuda centro' }, 'Espera la siguiente pregunta…'));
+      h('p', { class: 'ayuda centro' }, 'Espera la siguiente pregunta…'),
+      h('h3', null, `Ranking en vivo · ${fmt(ses.jugadores)} jugadores`), rankingCaja());
   }
 
   function pausa() {
@@ -273,7 +280,7 @@
       mio ? h('p', { class: 'total' }, `${fmt(mio[0])} puntos`) : null,
       h('p', { class: 'centro' }, `Tus puntos quedan guardados. La parte ${ses.sigParte || 2} empieza a mitad de la capacitación.`),
       h('p', { class: 'ayuda centro' }, 'Deja esta página abierta (puedes bloquear el celular). Si se cierra, escanea otra vez el QR con el mismo celular y el mismo navegador: entrarás con tu nombre y tus puntos.')),
-      h('h3', null, 'Top 5'), topLista(5));
+      h('h3', null, `Ranking · ${fmt(ses.jugadores)} jugadores`), rankingCaja());
   }
 
   function final() {
